@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Activity: The MIDI Decoder Terminal</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-color: #042157;
+            --terminal-color: #00a2a7;
+            --terminal-dim: rgba(0, 162, 167, 0.2);
+            --terminal-glow: rgba(0, 162, 167, 0.4);
+            --font-terminal: 'Courier New', Courier, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #02112c;
+            color: var(--terminal-color);
+            font-family: var(--font-terminal);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        /* Terminal Main Container */
+        .terminal-container {
+            width: 100%;
+            max-width: 800px;
+            background-color: var(--bg-color);
+            border: 2px solid var(--terminal-color);
+            border-radius: 6px;
+            box-shadow: 0 0 20px var(--terminal-glow);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Terminal Header */
+        .terminal-header {
+            background-color: var(--terminal-dim);
+            border-bottom: 2px solid var(--terminal-color);
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .terminal-title {
+            font-weight: bold;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .terminal-dots {
+            display: flex;
+            gap: 6px;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border: 1px solid var(--terminal-color);
+            border-radius: 50%;
+        }
+
+        .dot.fill {
+            background-color: var(--terminal-color);
+        }
+
+        /* Instructions Banner */
+        .instructions-banner {
+            padding: 12px 20px;
+            background-color: rgba(0, 162, 167, 0.05);
+            border-bottom: 1px dashed var(--terminal-color);
+            font-size: 0.9rem;
+            line-height: 1.4;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Workspace Grid */
+        .terminal-body {
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        /* Input Controls Row */
+        .inputs-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-group label {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: bold;
+        }
+
+        /* Custom Retro Selects */
+        .select-wrapper {
+            position: relative;
+        }
+
+        .select-wrapper::after {
+            content: '▼';
+            font-size: 0.8rem;
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+        }
+
+        select {
+            width: 100%;
+            background-color: transparent;
+            border: 1px solid var(--terminal-color);
+            color: var(--terminal-color);
+            padding: 12px;
+            font-family: var(--font-terminal);
+            font-size: 1.1rem;
+            cursor: pointer;
+            outline: none;
+            appearance: none;
+            border-radius: 4px;
+            transition: all 0.2s ease;
+        }
+
+        select:focus, select:hover {
+            background-color: var(--terminal-dim);
+            box-shadow: 0 0 8px var(--terminal-glow);
+        }
+
+        select option {
+            background-color: var(--bg-color);
+            color: var(--terminal-color);
+        }
+
+        /* Action Button */
+        .btn-decode {
+            background-color: var(--terminal-color);
+            color: var(--bg-color);
+            border: none;
+            padding: 14px;
+            font-family: var(--font-terminal);
+            font-size: 1.2rem;
+            font-weight: bold;
+            letter-spacing: 2px;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            text-transform: uppercase;
+        }
+
+        .btn-decode:hover {
+            background-color: transparent;
+            color: var(--terminal-color);
+            box-shadow: 0 0 15px var(--terminal-color);
+            border: 2px solid var(--terminal-color);
+            padding: 12px; /* Offset border thickness change */
+        }
+
+        .btn-decode:active {
+            transform: scale(0.98);
+        }
+
+        /* Output Monitor Section */
+        .monitor-panel {
+            border: 1px solid var(--terminal-color);
+            background-color: rgba(0, 0, 0, 0.2);
+            border-radius: 4px;
+            padding: 20px;
+            min-height: 180px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .monitor-label {
+            position: absolute;
+            top: -10px;
+            left: 15px;
+            background-color: var(--bg-color);
+            padding: 0 8px;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Output Streams styling */
+        .output-stream {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .stream-title {
+            font-size: 0.8rem;
+            opacity: 0.7;
+            text-transform: uppercase;
+        }
+
+        .stream-content {
+            font-size: 1.2rem;
+            letter-spacing: 1px;
+            word-break: break-all;
+            min-height: 1.5rem;
+        }
+
+        .stream-content.binary {
+            color: rgba(0, 162, 167, 0.8);
+            font-weight: bold;
+        }
+
+        .stream-content.translation {
+            color: #fff;
+            text-shadow: 0 0 5px var(--terminal-glow);
+        }
+
+        /* Blinking Cursor effect */
+        .cursor {
+            display: inline-block;
+            width: 8px;
+            height: 18px;
+            background-color: var(--terminal-color);
+            margin-left: 4px;
+            animation: blink 1s infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+
+        /* Loading Animation */
+        .processing-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(4, 33, 87, 0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            border-radius: 4px;
+        }
+
+        .spinner {
+            width: 30px;
+            height: 30px;
+            border: 3px solid var(--terminal-dim);
+            border-top: 3px solid var(--terminal-color);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="terminal-container">
+        <div class="terminal-header">
+            <div class="terminal-title">
+                <i data-lucide="terminal"></i> Activity: The MIDI Decoder Terminal
+            </div>
+            <div class="terminal-dots">
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot fill"></div>
+            </div>
+        </div>
+
+        <div class="instructions-banner">
+            <i data-lucide="info" style="flex-shrink: 0;"></i>
+            <span>Select Hexadecimal parameters from the dropdown menus, then click DECODE to process the MIDI data frame.</span>
+        </div>
+
+        <div class="terminal-body">
+            <div class="inputs-row">
+                <div class="control-group">
+                    <label for="statusByte">Status Byte</label>
+                    <div class="select-wrapper">
+                        <select id="statusByte">
+                            <option value="0x90">0x90 (Note On - Ch 1)</option>
+                            <option value="0x80">0x80 (Note Off - Ch 1)</option>
+                            <option value="0x91">0x91 (Note On - Ch 2)</option>
+                            <option value="0xB0">0xB0 (Control Change)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label id="labelData1" for="dataByte1">Data Byte 1 (Note)</label>
+                    <div class="select-wrapper">
+                        <select id="dataByte1">
+                            <option value="0x3C">0x3C (Middle C / 60)</option>
+                            <option value="0x45">0x45 (A4 / 69)</option>
+                            <option value="0x24">0x24 (C2 / 36)</option>
+                            <option value="0x07">0x07 (Volume Controller)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label id="labelData2" for="dataByte2">Data Byte 2 (Velocity)</label>
+                    <div class="select-wrapper">
+                        <select id="dataByte2">
+                            <option value="0x64">0x64 (Velocity 100)</option>
+                            <option value="0x7F">0x7F (Max / 127)</option>
+                            <option value="0x40">0x40 (Medium / 64)</option>
+                            <option value="0x00">0x00 (Min / 0)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn-decode" id="btnDecode">
+                <i data-lucide="cpu"></i> Decode Frame
+            </button>
+
+            <div class="monitor-panel">
+                <div class="monitor-label">Data Output Stream</div>
+                
+                <div class="output-stream">
+                    <div class="stream-title">Binary String</div>
+                    <div class="stream-content binary" id="outBinary">READY_TO_STREAM...</div>
+                </div>
+
+                <div class="output-stream">
+                    <div class="stream-title">Plain English Translation</div>
+                    <div class="stream-content translation" id="outTranslation">Awaiting incoming telemetry data frame...<span class="cursor"></span></div>
+                </div>
+
+                <div class="processing-overlay" id="loader">
+                    <div class="spinner"></div>
+                    <div style="font-size: 0.9rem; letter-spacing: 2px;">PROCESSING DATAFRAME...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Dictionary architecture for mapping data translations
+        const MIDI_DICTIONARY = {
+            status: {
+                "0x90": { type: "Note On", channel: "1", binary: "10010000" },
+                "0x80": { type: "Note Off", channel: "1", binary: "10000000" },
+                "0x91": { type: "Note On", channel: "2", binary: "10010001" },
+                "0xB0": { type: "Control Change", channel: "1", binary: "10110000" }
+            },
+            data1: {
+                "0x3C": { desc: "Note: Middle C", binary: "00111100" },
+                "0x45": { desc: "Note: A4", binary: "01000101" },
+                "0x24": { desc: "Note: C2", binary: "00100100" },
+                "0x07": { desc: "Ctrl: Channel Volume", binary: "00000111" }
+            },
+            data2: {
+                "0x64": { desc: "Velocity: 100", value: "100", binary: "01100100" },
+                "0x7F": { desc: "Velocity/Value: 127", value: "127", binary: "01111111" },
+                "0x40": { desc: "Velocity/Value: 64", value: "64", binary: "01000000" },
+                "0x00": { desc: "Velocity/Value: 0", value: "0", binary: "00000000" }
+            }
+        };
+
+        class MidiDecoderTerminal {
+            constructor() {
+                this.initElements();
+                this.initAudio();
+                this.initEvents();
+                lucide.createIcons();
+            }
+
+            initElements() {
+                this.statusSel = document.getElementById('statusByte');
+                this.data1Sel = document.getElementById('dataByte1');
+                this.data2Sel = document.getElementById('dataByte2');
+                this.btnDecode = document.getElementById('btnDecode');
+                this.outBinary = document.getElementById('outBinary');
+                this.outTranslation = document.getElementById('outTranslation');
+                this.loader = document.getElementById('loader');
+                this.labelData1 = document.getElementById('labelData1');
+                this.labelData2 = document.getElementById('labelData2');
+            }
+
+            initAudio() {
+                // Synthesize context Web Audio API sounds dynamically to run anywhere without asset URLs
+                this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+
+            playClickSound() {
+                if (!this.audioCtx) return;
+                let osc = this.audioCtx.createOscillator();
+                let gain = this.audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(800, this.audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(150, this.audioCtx.currentTime + 0.04);
+                gain.gain.setValueAtTime(0.2, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.audioCtx.currentTime + 0.04);
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + 0.04);
+            }
+
+            playProcessSound() {
+                if (!this.audioCtx) return;
+                let t = this.audioCtx.currentTime;
+                // Double synthetic fast blip
+                this.triggerBlip(600, t, 0.06);
+                this.triggerBlip(1200, t + 0.08, 0.08);
+            }
+
+            triggerBlip(freq, startTime, duration) {
+                let osc = this.audioCtx.createOscillator();
+                let gain = this.audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, startTime);
+                gain.gain.setValueAtTime(0.15, startTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start(startTime);
+                osc.stop(startTime + duration);
+            }
+
+            initEvents() {
+                // Play UI audio cue on input selections
+                const interactiveElements = [this.statusSel, this.data1Sel, this.data2Sel];
+                interactiveElements.forEach(elem => {
+                    elem.addEventListener('change', () => {
+                        this.playClickSound();
+                        this.dynamicallyUpdateLabels();
+                    });
+                });
+
+                // Decode Trigger
+                this.btnDecode.addEventListener('click', () => this.decodeMidiFrame());
+            }
+
+            dynamicallyUpdateLabels() {
+                // Context shifting label names depending on Control Change status choice
+                if (this.statusSel.value === "0xB0") {
+                    this.labelData1.textContent = "Data Byte 1 (Controller)";
+                    this.labelData2.textContent = "Data Byte 2 (Value)";
+                } else {
+                    this.labelData1.textContent = "Data Byte 1 (Note)";
+                    this.labelData2.textContent = "Data Byte 2 (Velocity)";
+                }
+            }
+
+            decodeMidiFrame() {
+                this.playProcessSound();
+                
+                // Show loading ui state
+                this.loader.style.display = 'flex';
+
+                setTimeout(() => {
+                    // Extract active configurations
+                    const sVal = this.statusSel.value;
+                    const d1Val = this.data1Sel.value;
+                    const d2Val = this.data2Sel.value;
+
+                    const sObj = MIDI_DICTIONARY.status[sVal];
+                    const d1Obj = MIDI_DICTIONARY.data1[d1Val];
+                    const d2Obj = MIDI_DICTIONARY.data2[d2Val];
+
+                    // Process Binary stream
+                    const binaryString = `${sObj.binary} ${d1Obj.binary} ${d2Obj.binary}`;
+                    
+                    // Adapt label structures to structural variations
+                    let translationString = "";
+                    if (sVal === "0xB0") {
+                        const ctrlDesc = d1Val === "0x07" ? "Volume" : "Unknown Controller";
+                        translationString = `Translating... ${sObj.type} | Channel ${sObj.channel} | Controller: ${ctrlDesc} | Value: ${d2Obj.value}`;
+                    } else {
+                        // Regular note operations
+                        const noteDesc = d1Val === "0x07" ? "Invalid Note Assignment" : d1Obj.desc.split(': ')[1];
+                        const velocityVal = d2Obj.value;
+                        translationString = `Translating... ${sObj.type} | Channel ${sObj.channel} | Note: ${noteDesc} | Velocity: ${velocityVal}`;
+                    }
+
+                    // Render output to screen
+                    this.outBinary.textContent = binaryString;
+                    this.outTranslation.innerHTML = `${translationString}<span class="cursor"></span>`;
+
+                    // Remove Processing UI state
+                    this.loader.style.display = 'none';
+                }, 650); // Transient processing simulated lag latency
+            }
+        }
+
+        // Initialize state machine on load
+        window.addEventListener('DOMContentLoaded', () => {
+            new MidiDecoderTerminal();
+        });
+    </script>
+</body>
+</html>
